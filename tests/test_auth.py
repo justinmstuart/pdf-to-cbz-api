@@ -40,14 +40,18 @@ def test_non_ascii_token_returns_401_not_500(client):
     assert response.status_code == 401
 
 
-def test_unset_secret_fails_closed(client):
-    # An empty API_SECRET must reject every request, including a request
-    # with an empty bearer token that would otherwise match it.
+@pytest.mark.parametrize('secret, header', [
+    ('', None),
+    ('', 'Bearer '),
+    ('   ', 'Bearer    '),
+])
+def test_unset_or_whitespace_secret_fails_closed(client, secret, header):
+    # An empty or whitespace-only API_SECRET must reject every request, even
+    # a request whose bearer token would otherwise match it.
+    headers = {'Authorization': header} if header is not None else None
     with patch('middleware.auth.Env') as empty_env:
-        empty_env.API_SECRET = ''
+        empty_env.API_SECRET = secret
 
-        no_header = client.post('/pdf-to-cbz/')
-        empty_bearer = client.post('/pdf-to-cbz/', headers={'Authorization': 'Bearer '})
+        response = client.post('/pdf-to-cbz/', headers=headers)
 
-    assert no_header.status_code == 401
-    assert empty_bearer.status_code == 401
+    assert response.status_code == 401

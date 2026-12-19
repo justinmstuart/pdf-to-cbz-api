@@ -16,7 +16,7 @@ def require_api_key(func):
         # Fail closed: an empty API_SECRET rejects every request instead of
         # authenticating empty tokens. Comparison is constant-time, encoded
         # to bytes because compare_digest raises on non-ASCII str input.
-        if not Env.API_SECRET or not hmac.compare_digest(
+        if not Env.API_SECRET.strip() or not hmac.compare_digest(
             token.encode('utf-8'),
             Env.API_SECRET.encode('utf-8')
         ):

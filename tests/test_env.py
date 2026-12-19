@@ -42,6 +42,9 @@ def test_app_module_refuses_to_import_without_api_secret(tmp_path):
     # dependencies (pdf2image and friends are not installed for unit tests).
     script = (
         'import sys, types; '
+        "dotenv = types.ModuleType('dotenv'); "
+        'dotenv.load_dotenv = lambda *args, **kwargs: None; '
+        "sys.modules['dotenv'] = dotenv; "
         "scripts = types.ModuleType('scripts'); "
         "pdf_to_cbz = types.ModuleType('scripts.pdf_to_cbz'); "
         'pdf_to_cbz.process_pdf_files = lambda *args, **kwargs: None; '
@@ -49,8 +52,9 @@ def test_app_module_refuses_to_import_without_api_secret(tmp_path):
         "sys.modules['scripts.pdf_to_cbz'] = pdf_to_cbz; "
         'import app; print("IMPORTED_OK")'
     )
-    # Run from an empty directory so a local .env file cannot satisfy the
-    # validation, and strip API_SECRET from the environment.
+    # Stub dotenv so a local .env file cannot satisfy validation: load_dotenv()
+    # searches upward from src/constants/env.py, not from the subprocess cwd.
+    # Also strip API_SECRET from the environment.
     env = {key: value for key, value in os.environ.items() if key != 'API_SECRET'}
     env['PYTHONPATH'] = src_dir
 

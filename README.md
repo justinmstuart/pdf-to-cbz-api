@@ -4,12 +4,14 @@
 
 A Flask API that converts PDF files to CBZ format.
 
+Frontend app: [pdf-to-cbz-app](https://github.com/justinmstuart/pdf-to-cbz-app).
+
 ## Setup
 
 Clone the repository with submodules:
 
 ```bash
-git clone --recurse-submodules git@github.com:justinmstuart/pdf-to-cbz.git
+git clone --recurse-submodules https://github.com/justinmstuart/pdf-to-cbz-api.git
 ```
 
 Or, if you've already cloned the repository:
@@ -60,7 +62,7 @@ cd src
 flask --app app run --debug
 ```
 
-The app will be available at `http://localhost:5000`.
+The API will be available at `http://localhost:5000`. The Docker/gunicorn setup below uses port `8000`.
 
 ## Running in production
 
@@ -95,6 +97,7 @@ docker run -p 8000:8000 \
   -e GUNICORN_WORKER_CLASS=gthread \
   -e MAX_CONTENT_LENGTH=1048576000 \
   -e MAX_FORM_MEMORY_SIZE=1048576000 \
+  -e CORS_ALLOWED_ORIGINS=http://localhost:3000 \
   pdf-to-cbz-api
 ```
 
@@ -111,6 +114,11 @@ GUNICORN_TIMEOUT=120
 GUNICORN_WORKER_CLASS=gthread
 MAX_CONTENT_LENGTH=1048576000
 MAX_FORM_MEMORY_SIZE=1048576000
+
+# Optional — comma-separated list of allowed browser origins.
+# Leave empty to allow all origins (development default).
+# Example for the frontend app: CORS_ALLOWED_ORIGINS=http://localhost:3000
+CORS_ALLOWED_ORIGINS=
 ```
 
 Then start the service:
@@ -125,7 +133,7 @@ To run in the background:
 docker compose up -d
 ```
 
-The app will be available at `http://localhost:8000`.
+The API will be available at `http://localhost:8000`.
 
 ## Usage
 
@@ -155,3 +163,27 @@ pylint src
 ```
 
 You can adjust linting rules in the `.pylintrc` file.
+
+## Testing
+
+Install the development dependencies (if not already done):
+
+```bash
+pip install -r requirements.dev.txt
+```
+
+Run the test suite:
+
+```bash
+pytest
+```
+
+Run with coverage (as in CI):
+
+```bash
+pytest --cov=src --cov-report=term-missing
+```
+
+## License
+
+This project is licensed under the [MIT License](LICENSE).

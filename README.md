@@ -42,7 +42,7 @@ Every request must include the shared secret in the `Authorization` header:
 Authorization: Bearer <API_SECRET>
 ```
 
-`API_SECRET` is required at startup. Missing headers, invalid tokens, and servers started without `API_SECRET` all return `401 Unauthorized`.
+`API_SECRET` is required at startup: if it is unset or whitespace-only, the app fails fast at import instead of starting with authentication disabled. Requests with a missing header or an invalid bearer token return `401 Unauthorized`.
 
 ### Request
 
@@ -71,7 +71,7 @@ Validation and conversion errors return JSON with an `error` field. Authenticati
 | --- | --- | --- |
 | `400 Bad Request` | `{"error": "Invalid request, no file"}` | The `file` part is missing, or the uploaded filename is empty. |
 | `400 Bad Request` | `{"error": "Invalid file type, only PDF allowed"}` | The filename does not end in `.pdf`, or the uploaded part is not `application/pdf`. |
-| `401 Unauthorized` | Default Flask HTML response | The `Authorization` header is missing or the bearer token does not match `API_SECRET`. Also returned when the server's `API_SECRET` is empty or whitespace-only. |
+| `401 Unauthorized` | Default Flask HTML response | The `Authorization` header is missing or the bearer token does not match `API_SECRET` (the app refuses to start when `API_SECRET` is empty or whitespace-only). |
 | `405 Method Not Allowed` | Default Flask HTML response | A method other than `POST` is used on `/pdf-to-cbz/`. |
 | `413 Request Entity Too Large` | Default Flask HTML response | The request exceeds `MAX_CONTENT_LENGTH` (or a request part exceeds the configured form limit). |
 | `500 Internal Server Error` | `{"error": "<conversion error message>"}` | The PDF conversion raised an exception. The exception message is returned to the client. |

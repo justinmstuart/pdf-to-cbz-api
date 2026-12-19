@@ -4,7 +4,7 @@ services:
         ports:
             - "8000:8000"
         environment:
-            - API_SECRET=${API_SECRET}
+            - API_SECRET=${API_SECRET:?API_SECRET must be set to a non-empty value}
             - GUNICORN_WORKERS=${GUNICORN_WORKERS:-2}
             - GUNICORN_THREADS=${GUNICORN_THREADS:-4}
             - GUNICORN_TIMEOUT=${GUNICORN_TIMEOUT:-120}

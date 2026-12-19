@@ -4,6 +4,10 @@ import types
 
 import pytest
 
+# The app module refuses to import without API_SECRET (fail-closed startup
+# validation), so give the test suite a deterministic secret first.
+os.environ['API_SECRET'] = 'test-secret'
+
 # Stub the python-utils submodule before any application imports.
 # Using real ModuleType objects (not MagicMock) so that only the expected
 # symbol is defined — any unexpected import from the submodule fails loudly.

@@ -57,6 +57,12 @@ pip install -r python-utils/requirements.txt
 
 ## Running locally
 
+Set a secret first — the app refuses to start without one (a `.env` file in the project root also works):
+
+```bash
+export API_SECRET=your_secret_here
+```
+
 ```bash
 cd src
 flask --app app run --debug
@@ -86,7 +92,7 @@ Build the image:
 docker build -t pdf-to-cbz-api .
 ```
 
-Run the container. `API_SECRET` is required — all other variables are optional and fall back to defaults:
+Run the container. `API_SECRET` is required — the server refuses to start without it (gunicorn fails at boot, and every request is rejected if the secret is ever empty). All other variables are optional and fall back to defaults:
 
 ```bash
 docker run -p 8000:8000 \

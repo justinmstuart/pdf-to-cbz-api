@@ -11,7 +11,11 @@ from flask_cors import CORS
 from blueprints.pdf_to_cbz_bp import pdf_to_cbz_bp
 from constants.blueprints import Blueprints
 from constants.config import ConfigKeys
-from constants.env import Env
+from constants.env import Env, validate
+
+# Fail fast: gunicorn imports this module at boot, so an import error here
+# keeps the server from starting with authentication disabled.
+validate()
 
 
 def _get_allowed_cors_origins():

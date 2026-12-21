@@ -6,8 +6,22 @@ A Flask API that converts PDF files to CBZ format.
 
 Frontend app: [pdf-to-cbz-app](https://github.com/justinmstuart/pdf-to-cbz-app).
 
+## Demo
+
+With the Docker/gunicorn deployment running:
+
+```bash
+curl -sS -D - -o demo-comic.cbz -X POST http://localhost:8000/pdf-to-cbz/ \
+  -H "Authorization: Bearer $API_SECRET" \
+  -F "file=@demo-comic.pdf;type=application/pdf"
+tar -tf demo-comic.cbz
+```
+
+![Terminal demo: curl uploads demo-comic.pdf with a bearer token and receives 200 OK with an attachment named demo-comic.cbz, tar lists three page PNGs, and uploading a .txt returns 400 Invalid file type, only PDF allowed](docs/demo.png)
+
 ## Table of Contents
 
+- [Demo](#demo)
 - [API Reference](#api-reference)
   - [Endpoint](#endpoint)
   - [Authentication](#authentication)

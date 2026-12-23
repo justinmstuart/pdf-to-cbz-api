@@ -121,8 +121,8 @@ def test_successful_conversion_returns_cbz_and_cleans_up(client, tmp_path, monke
         )
         assert response.status_code == 200
         assert response.content_type == 'application/vnd.comicbook+zip'
-        assert response.data == b'PK\x03\x04fake cbz content'
         assert list((tmp_path / 'temp').iterdir()) != []
+        assert response.data == b'PK\x03\x04fake cbz content'
         response.close()
     assert list((tmp_path / 'temp').iterdir()) == []
 

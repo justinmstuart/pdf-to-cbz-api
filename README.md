@@ -210,12 +210,13 @@ pip install -r requirements.txt
 pip install -r python-utils/requirements.txt
 ```
 
-For tests and linting, also install the development dependencies:
+For API tests and linting, also install the API development dependencies:
 
 ```bash
 pip install -r requirements.dev.txt
-pip install -r python-utils/requirements.dev.txt
 ```
+
+The vendored `python-utils` submodule has its own development requirements (`python-utils/requirements.dev.txt`); install those only if you plan to run or lint the submodule directly. The API test suite stubs the submodule.
 
 ## Running Locally
 
@@ -311,7 +312,6 @@ Install dependencies (if not already done):
 
 ```bash
 pip install -r requirements.dev.txt
-pip install -r python-utils/requirements.dev.txt
 ```
 
 Run pylint on the codebase:
@@ -328,7 +328,6 @@ Install the development dependencies (if not already done):
 
 ```bash
 pip install -r requirements.dev.txt
-pip install -r python-utils/requirements.dev.txt
 ```
 
 Run the test suite:

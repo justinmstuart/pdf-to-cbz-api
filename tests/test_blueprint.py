@@ -1,4 +1,6 @@
 import io
+import logging
+from pathlib import Path
 from unittest.mock import patch
 
 import pytest
@@ -58,31 +60,16 @@ def test_invalid_mimetype_returns_400(client):
     assert response.get_json()['error'] == Errors.INVALID_FILE_TYPE
 
 
-def test_conversion_exception_returns_500(client, tmp_path):
-    def fake_save(_file, filename, _directory):
-        return str(tmp_path / filename)
+def test_conversion_exception_returns_500(client, tmp_path, monkeypatch, caplog):
+    monkeypatch.chdir(tmp_path)
 
-    with patch(
+    def fake_process(_temp_dir):
+        raise RuntimeError('secret /internal/path conversion detail')
+
+    with caplog.at_level(logging.ERROR), patch(
         'blueprints.pdf_to_cbz_bp.process_pdf_files',
-        side_effect=Exception('Conversion error')
-    ), patch('blueprints.pdf_to_cbz_bp.save_file_to_directory', side_effect=fake_save):
-        data = {'file': (io.BytesIO(b'%PDF fake'), 'test.pdf', 'application/pdf')}
-        response = client.post(
-            '/pdf-to-cbz/',
-            headers=AUTH_HEADERS,
-            data=data,
-            content_type='multipart/form-data',
-        )
-    assert response.status_code == 500
-    assert 'Conversion error' in response.get_json()['error']
-
-
-def test_missing_cbz_after_conversion_returns_500(client, tmp_path):
-    def fake_save(_file, filename, _directory):
-        return str(tmp_path / filename)
-
-    with patch('blueprints.pdf_to_cbz_bp.process_pdf_files'), \
-         patch('blueprints.pdf_to_cbz_bp.save_file_to_directory', side_effect=fake_save):
+        side_effect=fake_process
+    ):
         data = {'file': (io.BytesIO(b'%PDF fake'), 'test.pdf', 'application/pdf')}
         response = client.post(
             '/pdf-to-cbz/',
@@ -92,18 +79,16 @@ def test_missing_cbz_after_conversion_returns_500(client, tmp_path):
         )
     assert response.status_code == 500
     assert response.get_json()['error'] == Errors.CONVERSION_FAILED
+    assert 'secret /internal/path' not in response.get_json()['error']
+    assert 'secret /internal/path' in caplog.text
+    assert any(record.exc_info for record in caplog.records)
+    assert list((tmp_path / 'temp').iterdir()) == []
 
 
-def test_successful_conversion_returns_cbz(client, tmp_path):
-    cbz_file = tmp_path / 'test.cbz'
-    cbz_file.write_bytes(b'PK\x03\x04fake cbz content')
+def test_missing_cbz_after_conversion_returns_500(client, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
 
-    def fake_save(_file, filename, _directory):
-        return str(tmp_path / filename)
-
-    with patch('blueprints.pdf_to_cbz_bp.process_pdf_files'), \
-         patch('blueprints.pdf_to_cbz_bp.save_file_to_directory', side_effect=fake_save), \
-         patch('blueprints.pdf_to_cbz_bp.delete_directory'):
+    with patch('blueprints.pdf_to_cbz_bp.process_pdf_files'):
         data = {'file': (io.BytesIO(b'%PDF fake'), 'test.pdf', 'application/pdf')}
         response = client.post(
             '/pdf-to-cbz/',
@@ -111,9 +96,35 @@ def test_successful_conversion_returns_cbz(client, tmp_path):
             data=data,
             content_type='multipart/form-data',
         )
-    assert response.status_code == 200
-    assert response.content_type == 'application/vnd.comicbook+zip'
-    assert response.data == b'PK\x03\x04fake cbz content'
+    assert response.status_code == 500
+    assert response.get_json()['error'] == Errors.CONVERSION_FAILED
+    assert list((tmp_path / 'temp').iterdir()) == []
+
+
+def test_successful_conversion_returns_cbz_and_cleans_up(client, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+
+    def fake_process(temp_dir):
+        pdf_file = next(Path(temp_dir).glob('*.pdf'))
+        pdf_file.with_suffix('.cbz').write_bytes(b'PK\x03\x04fake cbz content')
+
+    with patch(
+        'blueprints.pdf_to_cbz_bp.process_pdf_files',
+        side_effect=fake_process
+    ):
+        data = {'file': (io.BytesIO(b'%PDF fake'), 'test.pdf', 'application/pdf')}
+        response = client.post(
+            '/pdf-to-cbz/',
+            headers=AUTH_HEADERS,
+            data=data,
+            content_type='multipart/form-data',
+        )
+        assert response.status_code == 200
+        assert response.content_type == 'application/vnd.comicbook+zip'
+        assert response.data == b'PK\x03\x04fake cbz content'
+        assert list((tmp_path / 'temp').iterdir()) != []
+        response.close()
+    assert list((tmp_path / 'temp').iterdir()) == []
 
 
 def test_cors_headers_present_on_post_endpoint(client):

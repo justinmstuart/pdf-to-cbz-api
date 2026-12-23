@@ -1,5 +1,6 @@
 import logging
 import os
+import tempfile
 from datetime import datetime
 
 from flask import Blueprint, request, send_file
@@ -65,49 +66,60 @@ def pdf_to_cbz():
             ResponseStatusCodes.BAD_REQUEST
         )
 
-    # 4. Save file to temp directory
-    temp_dir = 'temp/' + timestamp
-    logger.info('4. Saving file to temp directory: %s', temp_dir)
-    file_path = save_file_to_directory(file, filename, temp_dir)
-
-    # 5. Convert PDF to CBZ
-    logger.info('5. Converting PDF to CBZ: %s', file_path)
+    # 4. Save file to unique temp directory
+    os.makedirs('temp', exist_ok=True)
+    temp_dir = tempfile.mkdtemp(prefix='pdf-to-cbz-', dir='temp')
+    cleanup_on_close = False
     try:
-        process_pdf_files(temp_dir)
-    except Exception as e:
-        logger.error('5. Conversion failed: %s', e)
-        return create_error_response(
-            str(e),
-            ResponseStatusCodes.INTERNAL_SERVER_ERROR
+        logger.info('4. Saving file to temp directory: %s', temp_dir)
+        file_path = save_file_to_directory(file, filename, temp_dir)
+
+        # 5. Convert PDF to CBZ
+        logger.info('5. Converting PDF to CBZ: %s', file_path)
+        try:
+            process_pdf_files(temp_dir)
+        except Exception:
+            logger.exception('5. Conversion failed in temp directory: %s', temp_dir)
+            return create_error_response(
+                Errors.CONVERSION_FAILED,
+                ResponseStatusCodes.INTERNAL_SERVER_ERROR
+            )
+
+        # 6. Get cbz file
+        cbz_file_path = os.path.splitext(file_path)[0] + '.cbz'
+        logger.info('6. Looking for CBZ file: %s', cbz_file_path)
+        if not os.path.exists(cbz_file_path):
+            logger.error('6. CBZ file not found: %s', cbz_file_path)
+            return create_error_response(
+                Errors.CONVERSION_FAILED,
+                ResponseStatusCodes.INTERNAL_SERVER_ERROR
+            )
+
+        # 7. Get file
+        cbz_filename = os.path.basename(cbz_file_path)
+        logger.info('7. CBZ filename: %s', cbz_filename)
+
+        # 8. Create response with CBZ file
+        logger.info('8. Creating response with CBZ file: %s', cbz_file_path)
+        response = send_file(
+            os.path.abspath(cbz_file_path),
+            mimetype=Mimetypes.CBZ,
+            as_attachment=True,
+            download_name=cbz_filename
         )
 
-    # 6. Get cbz file
-    cbz_file_path = os.path.splitext(file_path)[0] + '.cbz'
-    logger.info('6. Looking for CBZ file: %s', cbz_file_path)
-    if not os.path.exists(cbz_file_path):
-        logger.error('6. CBZ file not found: %s', cbz_file_path)
-        return create_error_response(
-            Errors.CONVERSION_FAILED,
-            ResponseStatusCodes.INTERNAL_SERVER_ERROR
-        )
+        # 9. Clean up temp directory after response finishes streaming
+        logger.info('9. Scheduling cleanup of temp directory: %s', temp_dir)
+        # direct_passthrough responses bypass Response.close() in WSGI servers,
+        # so close callbacks would never run without disabling it.
+        response.direct_passthrough = False
+        response.call_on_close(lambda directory=temp_dir: delete_directory(directory))
+        cleanup_on_close = True
 
-    # 7. Get file
-    cbz_filename = os.path.basename(cbz_file_path)
-    logger.info('7. CBZ filename: %s', cbz_filename)
-
-    # 8. Create response with CBZ file
-    logger.info('8. Creating response with CBZ file: %s', cbz_file_path)
-    response = send_file(
-        os.path.abspath(cbz_file_path),
-        mimetype=Mimetypes.CBZ,
-        as_attachment=True,
-        download_name=cbz_filename
-    )
-
-    # 9. Clean up temp directory
-    logger.info('9. Cleaning up temp directory: %s', temp_dir)
-    delete_directory(temp_dir)
-
-    # 10. Return CBZ file as response
-    logger.info('10. Returning CBZ file response')
-    return response
+        # 10. Return CBZ file as response
+        logger.info('10. Returning CBZ file response')
+        return response
+    finally:
+        if not cleanup_on_close:
+            logger.info('9. Cleaning up temp directory: %s', temp_dir)
+            delete_directory(temp_dir)

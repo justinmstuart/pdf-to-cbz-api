@@ -21,6 +21,7 @@ src/temp/
 .editorconfig
 pyrightconfig.json
 requirements.dev.txt
+python-utils/requirements.dev.txt
 
 # Docs
 README.md

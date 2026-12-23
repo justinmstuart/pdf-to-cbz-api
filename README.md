@@ -88,7 +88,7 @@ Validation and conversion errors return JSON with an `error` field. Authenticati
 | `401 Unauthorized` | Default Flask HTML response | The `Authorization` header is missing or the bearer token does not match `API_SECRET` (the app refuses to start when `API_SECRET` is empty or whitespace-only). |
 | `405 Method Not Allowed` | Default Flask HTML response | A method other than `POST` is used on `/pdf-to-cbz/`. |
 | `413 Request Entity Too Large` | Default Flask HTML response | The request exceeds `MAX_CONTENT_LENGTH` (or a request part exceeds the configured form limit). |
-| `500 Internal Server Error` | `{"error": "<conversion error message>"}` | The PDF conversion raised an exception. The exception message is returned to the client. |
+| `500 Internal Server Error` | `{"error": "Failed to convert PDF to CBZ"}` | The PDF conversion raised an exception. The exception and stack trace are logged server-side and not returned to the client. |
 | `500 Internal Server Error` | `{"error": "Failed to convert PDF to CBZ"}` | Conversion completed without raising, but the expected `.cbz` file was not found. |
 
 ### Size limits
@@ -154,12 +154,12 @@ A conversion request flows through these steps:
 
 1. `src/app.py` loads configuration from the environment and refuses to import if `API_SECRET` is unset or whitespace-only. It configures CORS from `CORS_ALLOWED_ORIGINS` and applies the upload-size limits.
 2. The request reaches the `pdf_to_cbz` blueprint at `/pdf-to-cbz/`, where `require_api_key` validates the `Authorization: Bearer ...` header with a constant-time comparison.
-3. The blueprint checks for the `file` part, validates the `.pdf` extension and `application/pdf` part type, and saves the upload under `temp/<ISO-timestamp>/`.
+3. The blueprint checks for the `file` part, validates the `.pdf` extension and `application/pdf` part type, and saves the upload under a unique `temp/pdf-to-cbz-<random>/` directory created with `tempfile.mkdtemp`.
 4. The route calls `process_pdf_files(temp_dir)` from the vendored [`python-utils`](https://github.com/justinmstuart/python-utils) git submodule (`scripts/pdf_to_cbz.py`). That module renders the PDF pages to PNG images with `pdf2image`/Poppler, zips the images into a `.cbz`, and optimizes the archive with the submodule's CBZ processor.
 5. The route locates the generated `<name>.cbz` and streams it back with `application/vnd.comicbook+zip` and an attachment disposition.
-6. On the success path the temporary directory is removed after the response is created.
+6. The temporary directory is deleted immediately on conversion failures and missing-CBZ errors. On success it is deleted in a response close callback after streaming completes.
 
-The Docker image installs Poppler, copies the `python-utils/scripts/` code and its requirements, and runs gunicorn against `app:app`.
+The Docker image installs Poppler, copies the `python-utils/scripts/` code and the pinned runtime requirements from `requirements.txt` and `python-utils/requirements.txt` (development and test tools in `requirements.dev.txt` and `python-utils/requirements.dev.txt` are excluded), and runs gunicorn against `app:app`.
 
 ## Setup
 
@@ -208,6 +208,13 @@ python -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 pip install -r python-utils/requirements.txt
+```
+
+For tests and linting, also install the development dependencies:
+
+```bash
+pip install -r requirements.dev.txt
+pip install -r python-utils/requirements.dev.txt
 ```
 
 ## Running Locally
@@ -304,6 +311,7 @@ Install dependencies (if not already done):
 
 ```bash
 pip install -r requirements.dev.txt
+pip install -r python-utils/requirements.dev.txt
 ```
 
 Run pylint on the codebase:
@@ -320,6 +328,7 @@ Install the development dependencies (if not already done):
 
 ```bash
 pip install -r requirements.dev.txt
+pip install -r python-utils/requirements.dev.txt
 ```
 
 Run the test suite:

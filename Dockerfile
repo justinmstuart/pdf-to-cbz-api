@@ -6,6 +6,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 WORKDIR /app
 
+# python-utils/requirements.txt contains pinned runtime dependencies only.
+# Development and test tools live in python-utils/requirements.dev.txt and
+# are intentionally excluded from the production image.
 COPY requirements.txt .
 COPY python-utils/requirements.txt python-utils/requirements.txt
 

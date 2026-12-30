@@ -25,6 +25,13 @@ class Routes:
 
 pdf_to_cbz_bp = Blueprint(Blueprints.PDF_TO_CBZ, __name__)
 
+def _get_stored_filename(original_filename):
+    sanitized_filename = secure_filename(original_filename)
+    stem, sanitized_ext = os.path.splitext(sanitized_filename)
+    if not stem or sanitized_ext.lower() != FileExtensions.PDF:
+        return 'upload.pdf'
+    return sanitized_filename
+
 @pdf_to_cbz_bp.route(Routes.ROOT, methods=[RequestMethods.POST])
 @require_api_key
 def pdf_to_cbz():
@@ -53,14 +60,14 @@ def pdf_to_cbz():
         )
 
     # 3. Validate the file is a PDF
-    filename = secure_filename(file.filename)
-    ext = os.path.splitext(filename)[1].lower()
+    ext = os.path.splitext(file.filename)[1].lower()
+    filename = _get_stored_filename(file.filename)
     logger.info(
-        '3. Validating file - filename: %s, ext: %s, mimetype: %s',
-        filename, ext, file.mimetype
+        '3. Validating file - filename: %r, stored filename: %s, ext: %r, mimetype: %s',
+        file.filename, filename, ext, file.mimetype
     )
     if ext != FileExtensions.PDF or file.mimetype != Mimetypes.PDF:
-        logger.warning('3. Invalid file type - ext: %s, mimetype: %s', ext, file.mimetype)
+        logger.warning('3. Invalid file type - ext: %r, mimetype: %s', ext, file.mimetype)
         return create_error_response(
             Errors.INVALID_FILE_TYPE,
             ResponseStatusCodes.BAD_REQUEST

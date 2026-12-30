@@ -64,7 +64,7 @@ Authorization: Bearer <API_SECRET>
 | --- | --- | --- |
 | `file` | Yes | The PDF file. The filename must end in `.pdf` (case-insensitive) and the part `Content-Type` must be `application/pdf`. |
 
-The request body must use `Content-Type: multipart/form-data`. The API checks **both** the filename extension and the uploaded part's MIME type, so a PDF renamed to `.txt` or a `.pdf` file sent with a non-PDF part type is rejected.
+The request body must use `Content-Type: multipart/form-data`. The API checks **both** the filename extension (against the original uploaded filename, so non-ASCII basenames such as `漫画.pdf` are accepted) and the uploaded part's MIME type, so a PDF renamed to `.txt` or a `.pdf` file sent with a non-PDF part type is rejected.
 
 ### Success response
 
@@ -75,7 +75,7 @@ The request body must use `Content-Type: multipart/form-data`. The API checks **
 | `Content-Disposition` | `attachment; filename="<sanitized-name>.cbz"` |
 | Body | Binary CBZ archive |
 
-The download filename is derived from the sanitized upload filename (`werkzeug.utils.secure_filename`) with its extension replaced by `.cbz`. For example, uploading `My Comic.pdf` produces a response filename of `My_Comic.cbz`. Characters removed by `secure_filename` do not appear in the server-provided filename.
+The download filename is derived from the sanitized upload filename (`werkzeug.utils.secure_filename`) with its extension replaced by `.cbz`. For example, uploading `My Comic.pdf` produces a response filename of `My_Comic.cbz`. Characters removed by `secure_filename` do not appear in the server-provided filename. If the sanitized name has no usable basename or `.pdf` extension (for example, a basename made up only of non-ASCII characters), the stored and download names fall back to `upload.pdf` and `upload.cbz`.
 
 ### Error responses
 

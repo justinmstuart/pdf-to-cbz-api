@@ -63,11 +63,11 @@ def pdf_to_cbz():
     ext = os.path.splitext(file.filename)[1].lower()
     filename = _get_stored_filename(file.filename)
     logger.info(
-        '3. Validating file - filename: %s, stored filename: %s, ext: %s, mimetype: %s',
+        '3. Validating file - filename: %r, stored filename: %s, ext: %r, mimetype: %s',
         file.filename, filename, ext, file.mimetype
     )
     if ext != FileExtensions.PDF or file.mimetype != Mimetypes.PDF:
-        logger.warning('3. Invalid file type - ext: %s, mimetype: %s', ext, file.mimetype)
+        logger.warning('3. Invalid file type - ext: %r, mimetype: %s', ext, file.mimetype)
         return create_error_response(
             Errors.INVALID_FILE_TYPE,
             ResponseStatusCodes.BAD_REQUEST
